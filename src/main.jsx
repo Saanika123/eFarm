@@ -88,8 +88,11 @@ useEffect(() => {
 
   checkConnection();
 }, []);
+
 useEffect(() => {
   async function loadCrops() {
+    setCropsLoading(true);
+
     const { data: cropData, error: cropError } = await supabase
       .from('crops')
       .select('*')
@@ -149,8 +152,39 @@ useEffect(() => {
     setCropsLoading(false);
   }
 
-  loadCrops();
+  // Check whether a user is already logged in
+  supabase.auth.getSession().then(({ data, error }) => {
+    if (error) {
+      setNotice(error.message);
+      return;
+    }
+
+    if (data.session) {
+      loadCrops();
+    } else {
+      setCropsLoading(false);
+    }
+  });
+
+  // Load data after a successful login
+  const { data: authListener } = supabase.auth.onAuthStateChange(
+    (event, session) => {
+      if (event === 'SIGNED_IN' && session) {
+        setTimeout(() => loadCrops(), 0);
+      }
+
+      if (event === 'SIGNED_OUT') {
+        setCrops([]);
+        setCropsLoading(false);
+      }
+    }
+  );
+
+  return () => {
+    authListener.subscription.unsubscribe();
+  };
 }, []);
+
 
 const [language,setLanguage]=useState('English');
 const [stage,setStage]=useState('splash');
